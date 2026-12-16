@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>HittaJulen – Lokal AI-sökning i ditt bildarkiv</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+            <circle cx="9" cy="9" r="2"></circle>
+            <path d="m21 15-4.5-4.5a2 2 0 0 0-2.8 0L6 18"></path>
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-title">HittaJulen</h1>
+          <div class="root-row">
+            <p class="brand-sub" id="root-label">Lokal bildsökning</p>
+            <button type="button" class="link-btn" id="btn-change-root" title="Välj vilken bildmapp som ska indexeras">Byt mapp</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-status">
+        <div class="status-pills">
+          <span class="pill" id="index-pill" title="Antal indexerade bilder">Laddar status…</span>
+          <span class="pill pill-muted" id="skipped-pill" title="Skärmdumpar med text hoppas över automatiskt vid indexering" hidden></span>
+          <span class="pill pill-muted" id="device-pill" title="Beräkningsenhet">GPU</span>
+          <span class="pill pill-safe" title="Originalmappen öppnas enbart skrivskyddat">Skrivskyddat</span>
+        </div>
+        <div class="index-actions">
+          <button type="button" class="btn btn-primary" id="btn-index-start">Indexera bilder</button>
+          <button type="button" class="btn btn-ghost" id="btn-index-stop" hidden>Pausa</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-banner" id="progress-banner" hidden>
+      <div class="progress-inner">
+        <div class="progress-text">
+          <strong id="progress-phase">Indexerar…</strong>
+          <span id="progress-detail">Förbereder…</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-wrap">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="search-panel" aria-label="Sök och filtrera bilder">
+      <form class="search-form" id="search-form" role="search">
+        <div class="search-row">
+          <div class="search-input-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input
+              type="search"
+              id="search-input"
+              name="q"
+              placeholder='Sök på innehåll, t.ex. "hundar", "julbilder", "sommar vid sjön"…'
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Sök efter bildinnehåll"
+            >
+          </div>
+          <div class="exclude-wrap">
+            <input
+              type="search"
+              id="exclude-input"
+              name="exclude"
+              placeholder="Uteslut (valfritt)"
+              autocomplete="off"
+              aria-label="Uteslut innehåll"
+            >
+          </div>
+          <button type="submit" class="btn btn-primary btn-search" id="btn-search">Sök</button>
+        </div>
+
+        <div class="chips-row" aria-label="Snabbsökningar">
+          <span class="chips-label">Förslag:</span>
+          <button type="button" class="chip" data-query="hundar">Hundar</button>
+          <button type="button" class="chip" data-query="julbilder">Julbilder</button>
+          <button type="button" class="chip" data-query="julgran och julpynt">Julgran</button>
+          <button type="button" class="chip" data-query="katt">Katt</button>
+          <button type="button" class="chip" data-query="snö och vinter">Vinter &amp; snö</button>
+          <button type="button" class="chip" data-query="sommar och sol">Sommar</button>
+          <button type="button" class="chip" data-query="strand och hav">Strand &amp; hav</button>
+          <button type="button" class="chip" data-query="födelsedag och tårta">Födelsedag</button>
+          <button type="button" class="chip" data-query="mat och fika">Mat &amp; fika</button>
+          <button type="button" class="chip" data-query="bil">Bil</button>
+          <button type="button" class="chip" data-query="solnedgång">Solnedgång</button>
+          <button type="button" class="chip" data-query="blommor">Blommor</button>
+        </div>
+
+        <div class="controls-row">
+          <label class="control">
+            <span>År</span>
+            <select id="filter-year">
+              <option value="all">Alla år</option>
+            </select>
+          </label>
+
+          <label class="control">
+            <span>Träffsäkerhet</span>
+            <select id="filter-threshold" title="Hur stark matchning som krävs för att en bild ska listas">
+              <option value="0.0">Alla (sortera bara)</option>
+              <option value="0.005">Bred (hittar flest)</option>
+              <option value="0.015" selected>Balanserad (rekommenderad)</option>
+              <option value="0.05">Strikt (hög säkerhet)</option>
+              <option value="0.15">Mycket strikt</option>
+            </select>
+          </label>
+
+          <label class="control">
+            <span>Sortera</span>
+            <select id="filter-sort">
+              <option value="relevance">Bästa träff</option>
+              <option value="newest">Nyast först</option>
+              <option value="oldest">Äldst först</option>
+            </select>
+          </label>
+
+          <label class="control">
+            <span>Visa</span>
+            <select id="filter-limit">
+              <option value="60">60 bilder</option>
+              <option value="120" selected>120 bilder</option>
+              <option value="250">250 bilder</option>
+              <option value="500">500 bilder</option>
+            </select>
+          </label>
+
+          <div class="view-toggle" role="group" aria-label="Visningsläge">
+            <button type="button" class="view-btn is-active" data-view="grid" aria-pressed="true">Galleri</button>
+            <button type="button" class="view-btn" data-view="list" aria-pressed="false">Fillista</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="results-bar" aria-live="polite">
+      <div class="results-summary" id="results-summary">Redo att söka.</div>
+      <div class="results-actions" id="results-actions" hidden>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-paths">Kopiera alla sökvägar</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-txt">Ladda ner .txt</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">Exportera .csv</button>
+      </div>
+    </section>
+
+    <section class="similar-banner" id="similar-banner" hidden>
+      <div class="similar-info">
+        <img id="similar-thumb" alt="" width="44" height="44">
+        <div>
+          <strong>Visar bilder som liknar:</strong>
+          <span id="similar-name"></span>
+        </div>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-similar">Tillbaka till sökning</button>
+    </section>
+
+    <section id="empty-state" class="empty-state" hidden>
+      <h2 id="empty-title">Inga bilder indexerade ännu</h2>
+      <p id="empty-desc">Klicka på <strong>Indexera bilder</strong> uppe till höger för att analysera bilderna lokalt på ditt grafikkort. Originalfilerna rörs aldrig.</p>
+    </section>
+
+    <section id="gallery-view" class="gallery-grid" aria-label="Bildgalleri"></section>
+
+    <section id="list-view" class="file-list-wrap" aria-label="Matchande filer" hidden>
+      <table class="file-table">
+        <thead>
+          <tr>
+            <th scope="col" class="col-thumb">Bild</th>
+            <th scope="col">Fil &amp; sökväg</th>
+            <th scope="col" class="col-year">År / Datum</th>
+            <th scope="col" class="col-score">Matchning</th>
+            <th scope="col" class="col-actions">Åtgärder</th>
+          </tr>
+        </thead>
+        <tbody id="file-list-body"></tbody>
+      </table>
+    </section>
+
+    <div class="load-more-wrap" id="load-more-wrap" hidden>
+      <button type="button" class="btn btn-secondary" id="btn-load-more">Ladda fler resultat</button>
+    </div>
+  </main>
+
+  <!-- Native modal dialog with light dismiss (closedby="any") -->
+  <dialog id="lightbox" closedby="any" aria-labelledby="lightbox-title">
+    <div class="lightbox-shell">
+      <header class="lightbox-header">
+        <div class="lightbox-title-group">
+          <h1 id="lightbox-title" class="lightbox-title">Bildvisning</h1>
+          <span id="lightbox-counter" class="lightbox-counter"></span>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="btn btn-ghost btn-icon" aria-label="Stäng förhandsvisning" autofocus>✕</button>
+        </form>
+      </header>
+
+      <div class="lightbox-body">
+        <div class="lightbox-stage">
+          <button type="button" class="nav-arrow nav-prev" id="lb-prev" aria-label="Föregående bild">‹</button>
+          <img id="lb-img" alt="">
+          <button type="button" class="nav-arrow nav-next" id="lb-next" aria-label="Nästa bild">›</button>
+        </div>
+
+        <aside class="lightbox-meta">
+          <dl class="meta-list">
+            <div>
+              <dt>Fullständig sökväg</dt>
+              <dd class="mono-path" id="lb-path"></dd>
+            </div>
+            <div>
+              <dt>År / Datum</dt>
+              <dd id="lb-date"></dd>
+            </div>
+            <div>
+              <dt>Storlek &amp; mått</dt>
+              <dd id="lb-size"></dd>
+            </div>
+            <div id="lb-score-row">
+              <dt>AI-matchning</dt>
+              <dd id="lb-score"></dd>
+            </div>
+          </dl>
+
+          <div class="lightbox-actions">
+            <button type="button" class="btn btn-primary" id="lb-reveal">Visa i Utforskaren</button>
+            <button type="button" class="btn btn-secondary" id="lb-copy">Kopiera sökväg</button>
+            <button type="button" class="btn btn-secondary" id="lb-similar">Hitta liknande bilder</button>
+            <a class="btn btn-ghost" id="lb-open" target="_blank" rel="noopener">Öppna originalbild</a>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>

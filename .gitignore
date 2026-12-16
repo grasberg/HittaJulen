@@ -1,0 +1,23 @@
+# Local index data, vector embeddings, and cached thumbnails (NEVER commit!)
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.f16
+*.npy
+
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Local config & OS noise
+.env
+.env.local
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
